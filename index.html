@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ふたりカゴ">
+<meta name="theme-color" content="#324a6c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">
+<title>ふたりカゴ</title>
+<style>
+  :root{
+    /* 2色パレット：ネイビー #324A6C ＋ ゴールド #DFB068（濃淡のみ使用） */
+    --navy:#324a6c; --navy-d:#283b56; --navy-l:#e9edf3; --navy-m:#6b7c98;
+    --gold:#dfb068; --gold-d:#c8943f; --gold-l:#f7edda; --gold-m:#e8cd9a;
+    --bg:#eceef2; --card:#ffffff; --ink:#324a6c; --sub:#8b94a6;
+    --line:#e3e7ee; --soft:#f3f5f9;
+    --shadow:0 1px 3px rgba(50,74,108,.08),0 1px 2px rgba(50,74,108,.05);
+    --shadow-l:0 10px 34px rgba(50,74,108,.18);
+    /* category accents（ネイビー／ゴールドの濃淡） */
+    --c-food:#dfb068; --c-daily:#324a6c; --c-vivi:#c8943f; --c-other:#8b94a6;
+    /* urgency（濃淡で緊急度を表現） */
+    --u-now:#c8943f; --u-week:#dfb068; --u-month:#6b7c98; --u-none:#a7adba;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Yomogi","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+    max-width:480px; margin:0 auto; min-height:100vh; position:relative;
+    padding-bottom:calc(78px + env(safe-area-inset-bottom));
+  }
+  /* ---------- Header ---------- */
+  header{
+    position:sticky; top:0; z-index:20;
+    background:linear-gradient(135deg,var(--navy),var(--navy-d));
+    color:#fff; padding:calc(env(safe-area-inset-top) + 16px) 20px 18px;
+    border-bottom-left-radius:24px; border-bottom-right-radius:24px;
+    box-shadow:0 6px 18px rgba(46,58,89,.28);
+  }
+  .h-top{display:flex; align-items:center; justify-content:space-between}
+  .h-title{font-size:20px; font-weight:700; letter-spacing:.5px; display:flex; align-items:center; gap:8px}
+  .h-title .logo{width:22px;height:22px;flex:0 0 auto}
+  .members{display:flex}
+  .avatar{
+    width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+    color:#fff;font-size:12px;font-weight:700;border:2px solid #fff;margin-left:-8px;
+  }
+
+  /* ---------- Screens ---------- */
+  main{padding:14px 14px 0}
+  .screen{display:none}
+  .screen.active{display:block; animation:fade .2s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* ---------- Add bar ---------- */
+  .addbar{
+    display:flex;gap:8px;background:var(--card);border-radius:14px;padding:6px;
+    box-shadow:var(--shadow);margin-bottom:10px;align-items:center
+  }
+  .addbar input{
+    flex:1;border:none;outline:none;font-size:16px;padding:10px 8px;background:transparent;color:var(--ink)
+  }
+  .addbtn{
+    background:var(--navy);color:#fff;border:none;width:42px;height:42px;border-radius:11px;
+    font-size:22px;font-weight:700;flex:0 0 auto;display:grid;place-items:center;cursor:pointer
+  }
+  .addbtn:active{transform:scale(.93)}
+
+  /* ---------- Controls (sort + filter) ---------- */
+  .controls{display:flex;flex-direction:column;gap:8px;padding:0 2px 12px}
+  .ctrl-row{display:flex;align-items:stretch;gap:7px}
+  /* タグと同じ角丸(9px)・等幅でボタンを揃える */
+  .pill{
+    display:flex;align-items:center;gap:5px;background:var(--card);
+    border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px;
+    font-weight:700;color:var(--sub);cursor:pointer;box-shadow:var(--shadow);white-space:nowrap;transition:.12s
+  }
+  .pill:active{transform:scale(.96)}
+  .pill .ca{font-size:9px;opacity:.65;flex:0 0 auto}
+  .pill .fl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .pill.sort{flex:1 1 0;min-width:0;justify-content:center;background:var(--gold-l);border-color:var(--gold-m);color:var(--gold-d)}
+  .pill.dir{flex:0 0 auto;background:var(--gold-l);border-color:var(--gold-m);color:var(--gold-d);font-weight:800;width:42px;justify-content:center;padding:8px}
+  .pill.filt{flex:1 1 0;min-width:0;justify-content:center}
+  .pill.filt.on{background:var(--navy);border-color:var(--navy);color:#fff}
+
+  /* ---------- Category / group head ---------- */
+  .cat-head{display:flex;align-items:center;gap:8px;margin:16px 4px 8px;font-size:13px;font-weight:700;color:var(--sub)}
+  .cat-head .ic-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .cat-head .hname{flex:0 0 auto}
+  .cat-head .ln{flex:1;height:1px;background:var(--line)}
+  .cat-head .cnt{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px}
+
+  /* ---------- Item card ---------- */
+  .card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:12px}
+  .item{display:flex;flex-direction:column;gap:9px;padding:13px 14px;border-bottom:1px solid var(--line);position:relative}
+  .item:last-child{border-bottom:none}
+  .item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,transparent)}
+  .item-top{display:flex;align-items:center;gap:11px}
+  .check{
+    width:25px;height:25px;border-radius:50%;border:2px solid #d3d6df;flex:0 0 auto;
+    display:grid;place-items:center;transition:.15s;color:#fff;font-size:14px;cursor:pointer
+  }
+  .item.done .check{background:var(--navy);border-color:var(--navy)}
+  .name{flex:1;font-size:16px;font-weight:600;line-height:1.3}
+  .item.done .name{text-decoration:line-through;color:#b3b8c4;font-weight:400}
+  .del{
+    flex:0 0 auto;width:32px;height:32px;border-radius:9px;border:none;background:transparent;
+    color:#c7cbd5;font-size:16px;cursor:pointer;display:grid;place-items:center;transition:.15s
+  }
+  .del:active{background:var(--gold-l);color:var(--gold-d)}
+  /* meta row */
+  .meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-left:36px}
+  .tag{
+    display:inline-flex;align-items:center;gap:4px;line-height:18px;padding:5px 11px;
+    font-size:12.5px;font-weight:600;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:var(--soft);color:var(--sub);transition:.12s;white-space:nowrap
+  }
+  .tag:active{transform:scale(.96)}
+  .tag.unset{color:#aab0bd;border-style:dashed}
+  .tag .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+  .tag.cat{font-weight:700}
+  /* 未設定(破線)と高さを揃えるため枠線は常に1px。色だけ透明にする */
+  .tag.urg{border-color:transparent;color:#fff}
+  .by{
+    margin-left:auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+    color:#fff;font-size:11px;font-weight:700;flex:0 0 auto;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)
+  }
+
+  .done-head{margin:22px 4px 8px;font-size:13px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:8px}
+  .empty{text-align:center;color:var(--sub);padding:54px 20px;font-size:14px;line-height:1.8}
+  .empty .big{font-size:42px;display:block;margin-bottom:10px}
+
+  /* ---------- Templates ---------- */
+  .section-title{font-size:13px;font-weight:700;color:var(--sub);margin:6px 4px 12px;line-height:1.6}
+  .tpl-group{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+  .tpl-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+  .tpl-name{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:7px}
+  .tpl-all{background:var(--navy);color:#fff;border:none;border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;cursor:pointer}
+  .tpl-all:active{transform:scale(.95)}
+  .tpl-items{display:flex;flex-wrap:wrap;gap:8px}
+  .tpl-chip{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:5px}
+  .tpl-chip:active{background:var(--gold-l)}
+  .tpl-chip .p{color:var(--gold-d);font-weight:800}
+
+  /* ---------- Settings ---------- */
+  .set-card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
+  .set-row{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid var(--line);font-size:15px}
+  .set-row:last-child{border-bottom:none}
+  .set-row .ic{font-size:18px;width:24px;text-align:center}
+  .set-row .arrow{margin-left:auto;color:#c5c9d3}
+  .member-edit{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line)}
+  .member-edit:last-child{border-bottom:none}
+  .member-edit input{
+    flex:1;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:15px;
+    outline:none;background:var(--soft);color:var(--ink)
+  }
+  .member-edit input:focus{border-color:var(--navy);background:#fff}
+  .member-edit .rl{font-size:11px;color:var(--sub);flex:0 0 auto}
+  .note{font-size:12px;color:var(--sub);text-align:center;line-height:1.7;margin:6px 14px 20px}
+
+  /* ---------- Tab bar ---------- */
+  nav{
+    position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+    background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);display:flex;z-index:30;
+    padding-bottom:env(safe-area-inset-bottom)
+  }
+  .tab{flex:1;background:none;border:none;padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--sub);position:relative}
+  .tab .ti{width:23px;height:23px;display:block}
+  .tab .tl{font-size:10.5px;font-weight:600}
+  .tab.active{color:var(--navy)}
+  .tab.active .ti{filter:none}
+  .badge{background:var(--gold);color:#fff;font-size:10px;font-weight:700;border-radius:999px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;position:absolute;top:4px;margin-left:30px}
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;bottom:calc(94px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--navy);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
+    opacity:0;pointer-events:none;transition:.25s;z-index:40;box-shadow:0 6px 20px rgba(38,48,73,.3);white-space:nowrap
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- Picker sheet ---------- */
+  .sheet-bg{position:fixed;inset:0;background:rgba(38,48,73,.4);z-index:50;opacity:0;pointer-events:none;transition:.2s}
+  .sheet-bg.show{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:50%;bottom:0;transform:translateX(-50%) translateY(100%);
+    width:100%;max-width:480px;background:var(--card);
+    border-top-left-radius:22px;border-top-right-radius:22px;z-index:51;
+    padding:8px 16px calc(20px + env(safe-area-inset-bottom));transition:.26s cubic-bezier(.2,.8,.2,1);
+    box-shadow:var(--shadow-l)
+  }
+  .sheet.show{transform:translateX(-50%) translateY(0)}
+  .sheet .grip{width:38px;height:4px;border-radius:999px;background:#e2e5ec;margin:8px auto 12px}
+  .sheet .s-title{font-size:14px;font-weight:700;color:var(--sub);margin:0 4px 12px}
+  .opt{display:flex;align-items:center;gap:11px;padding:14px 12px;border-radius:12px;font-size:16px;cursor:pointer;font-weight:500}
+  .opt:active{background:var(--soft)}
+  .opt.sel{background:var(--navy-l);color:var(--navy);font-weight:700}
+  .opt .em{font-size:19px}
+  .opt .swatch{width:13px;height:13px;border-radius:50%;flex:0 0 auto}
+  .opt .ck{margin-left:auto;color:var(--navy)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-top">
+    <div class="h-title"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="#dfb068" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h14l-1.4 9.4a1.6 1.6 0 0 1-1.6 1.4H8a1.6 1.6 0 0 1-1.6-1.4L5 9z"/><path d="M9 9l3-5 3 5"/><path d="M10 13v3M14 13v3"/></svg>ふたりカゴ</div>
+    <div class="members" id="hdrMembers"></div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ LIST ============ -->
+  <section class="screen active" id="screen-list">
+    <div class="addbar">
+      <input id="addInput" type="text" placeholder="追加するものを入力…" autocomplete="off">
+      <button class="addbtn" id="addBtn">＋</button>
+    </div>
+    <div class="controls" id="controlBar"></div>
+    <div id="listArea"></div>
+  </section>
+
+  <!-- ============ TEMPLATES ============ -->
+  <section class="screen" id="screen-tpl">
+    <div class="section-title">タップで「いつもの」を一発追加。買い忘れの予防に。</div>
+    <div id="tplArea"></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen" id="screen-set">
+    <div class="section-title">メンバーの名前（記入者として表示されます）</div>
+    <div class="set-card" id="memberEdit"></div>
+    <div class="set-card">
+      <div class="set-row">招待リンクをコピー<span class="arrow">›</span></div>
+      <div class="set-row">お店の候補を編集<span class="arrow">›</span></div>
+      <div class="set-row">補充リマインダー<span class="arrow" style="font-size:11px;color:var(--sub)">v2で対応</span></div>
+    </div>
+    <div class="set-card">
+      <div class="set-row" style="color:var(--gold-d)">ログアウト</div>
+    </div>
+    <div class="note">これはデザイン確認用のモックです。<br>ボタンの一部はまだ動きません。</div>
+  </section>
+</main>
+
+<nav>
+  <button class="tab active" data-screen="list"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span class="tl">リスト</span><span class="badge" id="tabBadge">0</span></button>
+  <button class="tab" data-screen="tpl"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.86-4.25 4.14 1 5.85L12 16.9 6.75 19.7l1-5.85L3.5 9.66l5.9-.86L12 3.5z"/></svg><span class="tl">定番</span></button>
+  <button class="tab" data-screen="set"><svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l1.8-1.4-1.9-3.2-2.1.7a7.6 7.6 0 0 0-1.7-1L15.2 3H8.8l-.4 2.1a7.6 7.6 0 0 0-1.7 1l-2.1-.7-1.9 3.2L4.6 11a7.6 7.6 0 0 0 0 2l-1.8 1.4 1.9 3.2 2.1-.7a7.6 7.6 0 0 0 1.7 1l.4 2.1h6.4l.4-2.1a7.6 7.6 0 0 0 1.7-1l2.1.7 1.9-3.2L19.4 13z"/></svg><span class="tl">せってい</span></button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- bottom sheet picker -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet">
+  <div class="grip"></div>
+  <div class="s-title" id="sheetTitle"></div>
+  <div id="sheetOpts"></div>
+</div>
+
+<script>
+/* ---------- Data ---------- */
+const members = {
+  me:  {name:'わたし', color:'#324a6c'},
+  wife:{name:'つま',   color:'#c8943f'}
+};
+
+const cats = [
+  {id:'food',  name:'食品',   color:'var(--c-food)'},
+  {id:'daily', name:'日用品', color:'var(--c-daily)'},
+  {id:'vivi',  name:'Vivi',   color:'var(--c-vivi)'},
+  {id:'other', name:'その他', color:'var(--c-other)'},
+];
+const catById = id => cats.find(c=>c.id===id) || cats[3];
+
+const stores = ['スーパー','ドラッグストア','ホームセンター','100円ショップ','ペットショップ','ネット通販'];
+
+const urgencies = [
+  {id:'now',   label:'今日中',  color:'var(--u-now)'},
+  {id:'week',  label:'今週中',  color:'var(--u-week)'},
+  {id:'month', label:'今月中',  color:'var(--u-month)'},
+  {id:'none',  label:'急がない',color:'var(--u-none)'},
+];
+const urgById = id => urgencies.find(u=>u.id===id);
+const urgRank = id => { const i=urgencies.findIndex(u=>u.id===id); return i<0?99:i; };
+
+// 品名→カテゴリ自動推定
+const catKeywords = {
+  food:['牛乳','たまご','卵','ヨーグルト','チーズ','バター','キャベツ','トマト','にんじん','人参','玉ねぎ','じゃがいも','バナナ','りんご','レタス','きゅうり','鶏','豚','牛肉','ひき肉','肉','鮭','さば','魚','米','パン','食パン','醤油','みそ','味噌','砂糖','塩','油','パスタ','納豆','豆腐'],
+  daily:['トイレットペーパー','ティッシュ','洗剤','シャンプー','リンス','ゴミ袋','歯みがき','歯ブラシ','石鹸','ハンドソープ','マスク','綿棒','ラップ','アルミホイル','電池'],
+  vivi:['ドッグフード','ドックフード','フード','おやつ','ジャーキー','ガム','ペットシート','トイレシート','シート','犬','ペット','首輪','リード'],
+};
+function guessCat(name){
+  for(const cid of ['vivi','daily','food']){ // viviを優先判定
+    for(const k of catKeywords[cid]){ if(name.includes(k)) return cid; }
+  }
+  return 'other';
+}
+
+let items = [
+  {id:1,name:'牛乳',          cat:'food', store:'スーパー',      urg:'week',  by:'wife', done:false},
+  {id:2,name:'たまご',        cat:'food', store:'スーパー',      urg:'week',  by:'me',   done:false},
+  {id:3,name:'キャベツ',      cat:'food', store:'',              urg:'now',   by:'wife', done:false},
+  {id:4,name:'鶏むね肉',      cat:'food', store:'スーパー',      urg:'now',   by:'me',   done:false},
+  {id:5,name:'トイレットペーパー',cat:'daily',store:'ドラッグストア',urg:'month', by:'wife', done:false},
+  {id:6,name:'ドッグフード',  cat:'vivi', store:'ペットショップ',urg:'week',  by:'me',   done:false},
+  {id:7,name:'ペットシート',  cat:'vivi', store:'',              urg:'month', by:'wife', done:false},
+  {id:8,name:'ゴミ袋',        cat:'daily',store:'100円ショップ', urg:'none',  by:'me',   done:false},
+  {id:9,name:'食器用洗剤',    cat:'daily',store:'ドラッグストア',urg:'none',  by:'me',   done:true},
+];
+let nextId = 100;
+const myself = 'me';
+
+/* sort / filter state */
+let sortKey = 'cat';   // cat | store | urg | by
+let sortDir = 1;       // 1 昇順 / -1 降順
+let fCat='all', fStore='all', fUrg='all', fBy='all';
+
+const templates = [
+  {name:'毎週の定番',     items:['牛乳','たまご','食パン','ヨーグルト','バナナ']},
+  {name:'週末まとめ買い', items:['鶏肉','豚肉','玉ねぎ','にんじん','じゃがいも']},
+  {name:'日用品ストック', items:['トイレットペーパー','ティッシュ','洗剤','ゴミ袋']},
+  {name:'Viviの用品',     items:['ドッグフード','おやつ','ペットシート']},
+];
+
+/* ---------- Helpers ---------- */
+const $ = s=>document.querySelector(s);
+let toastTimer;
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+function addItem(name){
+  name=name.trim(); if(!name) return;
+  const exist=items.find(i=>i.name===name && !i.done);
+  if(exist){ toast(`「${name}」はもうカゴにあります`); return; }
+  items.push({id:nextId++,name,cat:guessCat(name),store:'',urg:'',by:myself,done:false});
+  toast(`「${name}」を追加しました`);
+  render();
+}
+function delItem(id){
+  const it=items.find(i=>i.id===id);
+  items=items.filter(i=>i.id!==id);
+  if(it) toast(`「${it.name}」を削除しました`);
+  render();
+}
+function toggle(id){
+  const it=items.find(i=>i.id===id); if(!it) return;
+  it.done=!it.done; render();
+}
+
+/* ---------- Filtering & grouping ---------- */
+function passFilter(i){
+  return (fCat==='all'  || i.cat===fCat)
+    && (fStore==='all'|| i.store===fStore)
+    && (fUrg==='all'  || i.urg===fUrg)
+    && (fBy==='all'   || i.by===fBy);
+}
+function byName(a,b){ return a.name.localeCompare(b.name,'ja'); }
+
+// 並べ替えキーに応じたグループ定義（nameはグループ無しでnullを返す）
+function groupsFor(key){
+  if(key==='cat')   return cats.map(c=>({dot:c.color,name:c.name,match:i=>i.cat===c.id}));
+  if(key==='store') return stores.map(s=>({name:s,match:i=>i.store===s}))
+                       .concat([{name:'お店 未設定',match:i=>!i.store}]);
+  if(key==='urg')   return urgencies.map(u=>({dot:u.color,name:u.label,match:i=>i.urg===u.id}))
+                       .concat([{name:'時期 未設定',match:i=>!i.urg}]);
+  if(key==='by')    return Object.keys(members).map(k=>({dot:members[k].color,name:members[k].name,match:i=>i.by===k}));
+  return null;
+}
+
+/* ---------- Bottom-sheet picker ---------- */
+function openSheet(title, opts, currentVal, onPick){
+  $('#sheetTitle').textContent = title;
+  const box = $('#sheetOpts'); box.innerHTML='';
+  opts.forEach(o=>{
+    const el=document.createElement('div');
+    el.className='opt'+(o.val===currentVal?' sel':'');
+    let lead='';
+    if(o.color)  lead=`<span class="swatch" style="background:${o.color}"></span>`;
+    el.innerHTML=`${lead}<span>${o.label}</span>${o.val===currentVal?'<span class="ck">✓</span>':''}`;
+    el.onclick=()=>{ onPick(o.val); closeSheet(); };
+    box.appendChild(el);
+  });
+  $('#sheetBg').classList.add('show');
+  $('#sheet').classList.add('show');
+}
+function closeSheet(){
+  $('#sheetBg').classList.remove('show');
+  $('#sheet').classList.remove('show');
+}
+$('#sheetBg').onclick=closeSheet;
+
+function pickCat(it){
+  openSheet('カテゴリを選ぶ',
+    cats.map(c=>({val:c.id,label:c.name,color:c.color})),
+    it.cat, v=>{ it.cat=v; render(); });
+}
+function pickStore(it){
+  const opts=[{val:'',label:'未設定'}].concat(stores.map(s=>({val:s,label:s})));
+  openSheet('どこで買う？', opts, it.store, v=>{ it.store=v; render(); });
+}
+function pickUrg(it){
+  const opts=[{val:'',label:'未設定'}].concat(urgencies.map(u=>({val:u.id,label:u.label,color:u.color})));
+  openSheet('いつまでに？', opts, it.urg, v=>{ it.urg=v; render(); });
+}
+function pickBy(it){
+  openSheet('記入者',
+    Object.keys(members).map(k=>({val:k,label:members[k].name,color:members[k].color})),
+    it.by, v=>{ it.by=v; render(); });
+}
+
+/* ---------- Sort & filter controls ---------- */
+const sortLabels={cat:'カテゴリ順',store:'お店順',urg:'時期順',by:'記入者順'};
+const filterDefs=[
+  {label:'カテゴリ',title:'カテゴリでしぼり込み',cur:()=>fCat,set:v=>fCat=v,
+   opts:()=>[{val:'all',label:'すべて'}].concat(cats.map(c=>({val:c.id,label:c.name,color:c.color})))},
+  {label:'お店',title:'お店でしぼり込み',cur:()=>fStore,set:v=>fStore=v,
+   opts:()=>[{val:'all',label:'すべて'}].concat(stores.map(s=>({val:s,label:s}))).concat([{val:'',label:'未設定'}])},
+  {label:'時期',title:'時期でしぼり込み',cur:()=>fUrg,set:v=>fUrg=v,
+   opts:()=>[{val:'all',label:'すべて'}].concat(urgencies.map(u=>({val:u.id,label:u.label,color:u.color}))).concat([{val:'',label:'未設定'}])},
+  {label:'記入者',title:'記入者でしぼり込み',cur:()=>fBy,set:v=>fBy=v,
+   opts:()=>[{val:'all',label:'すべて'}].concat(Object.keys(members).map(k=>({val:k,label:members[k].name,color:members[k].color})))},
+];
+function openSortSheet(){
+  openSheet('並べ替え',
+    Object.keys(sortLabels).map(k=>({val:k,label:sortLabels[k]})),
+    sortKey, v=>{ sortKey=v; render(); });
+}
+function buildControls(){
+  const bar=$('#controlBar'); bar.innerHTML='';
+
+  // 並べ替え行
+  const rs=document.createElement('div'); rs.className='ctrl-row';
+  const sp=document.createElement('div'); sp.className='pill sort';
+  sp.innerHTML=`<span class="fl">${sortLabels[sortKey]}</span>`;
+  sp.onclick=openSortSheet; rs.appendChild(sp);
+  const dp=document.createElement('div'); dp.className='pill dir';
+  dp.textContent= sortDir>0?'↑':'↓';
+  dp.title= sortDir>0?'昇順':'降順';
+  dp.onclick=()=>{ sortDir*=-1; render(); }; rs.appendChild(dp);
+  bar.appendChild(rs);
+
+  // 絞り込み行（4つを1行・等幅で整列）
+  const rf=document.createElement('div'); rf.className='ctrl-row';
+  filterDefs.forEach(f=>{
+    const cur=f.cur(); const opts=f.opts();
+    const active=cur!=='all';
+    const valLabel=active?(opts.find(o=>o.val===cur)||{}).label||f.label:f.label;
+    const p=document.createElement('div'); p.className='pill filt'+(active?' on':'');
+    p.innerHTML=`<span class="fl">${valLabel}</span><span class="ca">▾</span>`;
+    p.onclick=()=>openSheet(f.title, opts, cur, v=>{ f.set(v); render(); });
+    rf.appendChild(p);
+  });
+  bar.appendChild(rf);
+}
+
+/* ---------- Render ---------- */
+function render(){
+  // header members
+  const hm=$('#hdrMembers'); hm.innerHTML='';
+  Object.values(members).forEach(m=>{
+    const a=document.createElement('div'); a.className='avatar';
+    a.style.background=m.color; a.textContent=m.name.charAt(0);
+    hm.appendChild(a);
+  });
+
+  // counts
+  const remain=items.filter(i=>!i.done).length;
+  const badge=$('#tabBadge'); badge.textContent=remain; badge.style.display=remain?'grid':'none';
+
+  buildControls();
+
+  const area=$('#listArea'); area.innerHTML='';
+  const active=items.filter(i=>!i.done && passFilter(i));
+
+  if(active.length===0){
+    const filtered = fCat!=='all' || fStore!=='all' || fUrg!=='all' || fBy!=='all';
+    const emptySvg = filtered
+      ? '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#324a6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-3.7-3.7"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#324a6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h14l-1.4 9.4a1.6 1.6 0 0 1-1.6 1.4H8a1.6 1.6 0 0 1-1.6-1.4L5 9z"/><path d="M9 9l3-5 3 5"/></svg>';
+    area.innerHTML='<div class="empty"><span class="big">'+emptySvg+'</span>'+
+      (filtered?'条件に合う買うものはありません':'カゴはからっぽ！<br>定番タブから「いつもの」を追加できます')+'</div>';
+  } else {
+    // グループ表示
+    let groups=groupsFor(sortKey);
+    if(sortDir<0) groups=[...groups].reverse();
+    groups.forEach(g=>{
+      const list=active.filter(g.match).sort(byName);
+      if(!list.length) return;
+      const head=document.createElement('div'); head.className='cat-head';
+      head.innerHTML=`${g.dot?`<span class="ic-dot" style="background:${g.dot}"></span>`:''}<span class="hname">${g.name}</span><span class="ln"></span><span class="cnt">${list.length}</span>`;
+      area.appendChild(head);
+      const card=document.createElement('div'); card.className='card';
+      list.forEach(it=>card.appendChild(itemEl(it)));
+      area.appendChild(card);
+    });
+  }
+
+  // 購入ずみ（同じフィルタを適用、品名順）
+  const done=items.filter(i=>i.done && passFilter(i)).sort(byName);
+  if(done.length){
+    const dh=document.createElement('div'); dh.className='done-head';
+    dh.innerHTML=`<span>✓ 購入ずみ（${done.length}）</span>`;
+    area.appendChild(dh);
+    const card=document.createElement('div'); card.className='card';
+    done.forEach(it=>card.appendChild(itemEl(it)));
+    area.appendChild(card);
+  }
+
+  renderTemplates();
+  renderSettings();
+}
+
+function itemEl(it){
+  const c=catById(it.cat);
+  const m=members[it.by];
+  const u=it.urg?urgById(it.urg):null;
+  const el=document.createElement('div');
+  el.className='item'+(it.done?' done':'');
+  el.style.setProperty('--accent', c.color);
+
+  const storeTag = it.store
+    ? `<span class="tag" data-act="store">${it.store}</span>`
+    : `<span class="tag unset" data-act="store">お店</span>`;
+  const urgTag = u
+    ? `<span class="tag urg" data-act="urg" style="background:${u.color}">${u.label}</span>`
+    : `<span class="tag unset" data-act="urg">時期</span>`;
+  const catTag = `<span class="tag cat" data-act="cat" style="color:${c.color}"><span class="dot" style="background:${c.color}"></span>${c.name}</span>`;
+
+  el.innerHTML=`
+    <div class="item-top">
+      <div class="check" data-act="toggle">${it.done?'✓':''}</div>
+      <div class="name">${it.name}</div>
+      <button class="del" data-act="del" title="削除"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.4h7a1.5 1.5 0 0 0 1.5-1.4L19 7M10 11v6M14 11v6"/></svg></button>
+    </div>
+    <div class="meta">
+      ${catTag}
+      ${storeTag}
+      ${urgTag}
+      <span class="by" data-act="by" style="background:${m.color}" title="${m.name}">${m.name.charAt(0)}</span>
+    </div>`;
+
+  el.addEventListener('click',e=>{
+    const t=e.target.closest('[data-act]'); if(!t) return;
+    const act=t.dataset.act;
+    if(act==='toggle') toggle(it.id);
+    else if(act==='del') delItem(it.id);
+    else if(act==='cat') pickCat(it);
+    else if(act==='store') pickStore(it);
+    else if(act==='urg') pickUrg(it);
+    else if(act==='by') pickBy(it);
+  });
+  return el;
+}
+
+function renderTemplates(){
+  const ta=$('#tplArea'); ta.innerHTML='';
+  templates.forEach(t=>{
+    const g=document.createElement('div'); g.className='tpl-group';
+    const items_html=t.items.map(n=>`<button class="tpl-chip" data-n="${n}"><span class="p">＋</span>${n}</button>`).join('');
+    g.innerHTML=`<div class="tpl-top"><div class="tpl-name">${t.name}</div><button class="tpl-all">ぜんぶ追加</button></div><div class="tpl-items">${items_html}</div>`;
+    g.querySelector('.tpl-all').onclick=()=>{
+      t.items.forEach(n=>{ if(!items.find(i=>i.name===n&&!i.done)) items.push({id:nextId++,name:n,cat:guessCat(n),store:'',urg:'',by:myself,done:false}); });
+      toast(`「${t.name}」をまとめて追加`); render();
+    };
+    g.querySelectorAll('.tpl-chip').forEach(ch=>ch.onclick=()=>addItem(ch.dataset.n));
+    ta.appendChild(g);
+  });
+}
+
+let settingsBuilt=false;
+function renderSettings(){
+  if(settingsBuilt) return;
+  settingsBuilt=true;
+  const box=$('#memberEdit'); box.innerHTML='';
+  const roles={me:'オーナー',wife:'メンバー'};
+  Object.keys(members).forEach(k=>{
+    const m=members[k];
+    const row=document.createElement('div'); row.className='member-edit';
+    const av=document.createElement('div'); av.className='avatar'; av.style.cssText=`background:${m.color};margin:0`; av.textContent=m.name.charAt(0);
+    const inp=document.createElement('input'); inp.value=m.name; inp.maxLength=8;
+    inp.oninput=()=>{ m.name=inp.value||'　'; av.textContent=m.name.charAt(0); };
+    inp.onblur=()=>{ if(!inp.value.trim()){ m.name=k==='me'?'わたし':'つま'; inp.value=m.name; av.textContent=m.name.charAt(0);} render(); };
+    const rl=document.createElement('span'); rl.className='rl'; rl.textContent=roles[k];
+    row.appendChild(av); row.appendChild(inp); row.appendChild(rl);
+    box.appendChild(row);
+  });
+}
+
+/* ---------- Events ---------- */
+$('#addBtn').onclick=()=>{ addItem($('#addInput').value); $('#addInput').value=''; };
+$('#addInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ addItem($('#addInput').value); $('#addInput').value=''; }});
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    tab.classList.add('active');
+    $('#screen-'+tab.dataset.screen).classList.add('active');
+    window.scrollTo(0,0);
+  };
+});
+
+render();
+</script>
+</body>
+</html>
